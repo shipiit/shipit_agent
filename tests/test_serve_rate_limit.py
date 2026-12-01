@@ -40,14 +40,16 @@ def served(request: pytest.FixtureRequest) -> Any:
     server.stop()
 
 
-CHAT = {"model": "x", "messages": [{"role": "user", "content": "hi"}]}
+CHAT = {"model": "x", "messages": [{"role": "user", "content": "hi"}], "prompt": "hi"}
 
 
-def _send(port: int, path: str = "/v1/chat/completions", *, method: str = "POST") -> tuple[int, Any]:
-    data = json.dumps(CHAT).encode() if method == "POST" else None
+def _send(
+    port: int, path: str = "/v1/chat/completions", *, method: str = "POST", body: Any = CHAT, **headers: str
+) -> tuple[int, Any]:
+    data = json.dumps(body).encode() if method == "POST" else None
     request = urllib.request.Request(
         f"http://127.0.0.1:{port}{path}", data=data,
-        headers={"Content-Type": "application/json"}, method=method)
+        headers={"Content-Type": "application/json", **headers}, method=method)
     try:
         with urllib.request.urlopen(request, timeout=10) as response:
             response.read()
@@ -73,6 +75,22 @@ def test_the_stream_endpoint_shares_the_limit_and_health_is_never_limited(served
     assert _send(port)[0] == 200
     assert _send(port, "/v1/stream")[0] == 429
     assert [_send(port, "/health", method="GET")[0] for _ in range(3)] == [200, 200, 200]
+
+
+@pytest.mark.parametrize("served", [{"rate_limit": 2, "api_key": "secret"}], indirect=True)
+def test_requests_refused_before_a_run_do_not_use_up_the_limit(served: Any) -> None:
+    port, model = served
+    key = {"Authorization": "Bearer secret"}
+    assert _send(port, Authorization="Bearer wrong")[0] == 401
+    assert _send(port, "/v1/stream", Authorization="Bearer wrong")[0] == 401
+    assert _send(port, "/v1/nowhere", **key)[0] == 404
+    assert _send(port, body={"messages": []}, **key)[0] == 400
+    assert _send(port, "/v1/stream", body={}, **key)[0] == 400
+    assert model.calls == 0
+    # None of those started a run, so the caller still has its whole budget.
+    assert [_send(port, **key)[0] for _ in range(2)] == [200, 200]
+    assert _send(port, **key)[0] == 429
+    assert model.calls == 2
 
 
 def test_without_a_limit_the_server_serves_as_before(served: Any) -> None:

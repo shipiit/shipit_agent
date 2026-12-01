@@ -108,6 +108,8 @@ def make_handler(server: AgentServer) -> type[BaseHTTPRequestHandler]:
             if not prompt:
                 self._json(400, {"error": {"message": "`prompt` is required"}})
                 return
+            if self._over_limit():
+                return
 
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
@@ -159,7 +161,7 @@ def make_handler(server: AgentServer) -> type[BaseHTTPRequestHandler]:
             return wait is not None
 
         def do_POST(self) -> None:
-            if self._refused(post=True) or self._over_limit():
+            if self._refused(post=True):
                 return
             if self.path in ("/v1/stream", "/stream"):
                 self._run_sse()
@@ -189,6 +191,10 @@ def make_handler(server: AgentServer) -> type[BaseHTTPRequestHandler]:
                 self._json(
                     400, {"error": {"message": "no user message found"}}
                 )
+                return
+            # Counted only now: a request refused above starts no run, so it
+            # must not use up the budget of a caller sharing this IP.
+            if self._over_limit():
                 return
 
             if payload.get("stream"):

@@ -89,6 +89,7 @@ playwright install chromium
 - `make test` — runs the suite quietly (`pytest -q`)
 - `make test-verbose` — runs the suite with verbose output (`pytest -v`)
 - `make test-cov` — runs the suite under coverage and writes an HTML report to `htmlcov/index.html`
+- `make test-one KEYWORD=reasoning` — runs only the tests whose names match the keyword
 
 Or call pytest directly:
 

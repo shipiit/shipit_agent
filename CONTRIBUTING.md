@@ -86,6 +86,12 @@ playwright install chromium
 
 ### Run the test suite
 
+- `make test` — runs the suite quietly (`pytest -q`)
+- `make test-verbose` — runs the suite with verbose output (`pytest -v`)
+- `make test-cov` — runs the suite under coverage and writes an HTML report to `htmlcov/index.html`
+
+Or call pytest directly:
+
 ```bash
 pytest -q                    # fast, quiet
 pytest -v                    # verbose

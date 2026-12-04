@@ -970,6 +970,8 @@ pytest -q
 ruff check .
 ```
 
+You can run the whole suite with `make test` (see the 'Run the test suite' section of CONTRIBUTING.md).
+
 See **[CONTRIBUTING.md](CONTRIBUTING.md)** for the full guide.
 
 ### Review

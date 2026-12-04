@@ -1005,6 +1005,12 @@ one vendor, so changing provider is a settings change and not a workflow edit:
 Nothing is defaulted in the workflow files. A model hardcoded there is one
 somebody changes in the settings page and then wonders why the run ignored them.
 
+## Related projects
+
+- **[ShipIT Forge](https://github.com/shipiit/forge)** — an autonomous GitHub coding agent that fixes
+  issues, opens pull requests and reviews them, with secret and security scanning. It is the reviewer
+  that reads the pull requests in this repository.
+
 ---
 
 <p align="center">

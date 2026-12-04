@@ -15,9 +15,10 @@ def cmd_serve(args: argparse.Namespace) -> int:
     from shipit_agent.cli.serve import AgentServer
 
     agent = build_agent(args)
-    server = AgentServer(agent, model_name=args.name, api_key=args.api_key,
-                         allowed_origins=[o.strip() for o in (args.allow_origin or "").split(",") if o.strip()])
     try:
+        server = AgentServer(agent, model_name=args.name, api_key=args.api_key,
+                             allowed_origins=[o.strip() for o in (args.allow_origin or "").split(",") if o.strip()],
+                             rate_limit=getattr(args, "rate_limit", None))
         server.require_key_for(args.host)
     except ValueError as error:
         ui.out(ui.style(f"  {error}", "warn"))
@@ -50,6 +51,8 @@ def register(sub: Any) -> None:
                         help="require this Bearer key (default: open on loopback)")
     parser.add_argument("--allow-origin", default=None,
                         help="comma-separated browser origins that may call the server")
+    parser.add_argument("--rate-limit", type=int, default=os.environ.get("SHIPIT_RATE_LIMIT"),
+                        help="agent runs each client IP may start per minute (default: unlimited)")
     parser.add_argument("--provider", default=None)
     parser.add_argument("--model", default=None)
     parser.add_argument("--role", default=None)

@@ -23,7 +23,7 @@ shipit serve --port 8399 --api-key "$(openssl rand -hex 16)"
 
 `--api-key` (or `SHIPIT_API_KEY`) makes every request send `Authorization: Bearer <key>`. Without one the server is open only on `127.0.0.1`, its default host; bound to any other address it refuses to start without a key, so it never runs open and never prints a secret.
 
-Whatever the key, the server refuses requests a web page could send: a POST must be `application/json` (415 otherwise), a request with a browser `Origin` must name one passed with `--allow-origin` (403 otherwise), and on `127.0.0.1` the `Host` header must be a localhost name (421 otherwise), which stops DNS-rebinding pages. Keys are compared in constant time. `--provider`, `--model`, `--project-root`, `--role`, `--guardrails` and `--mcp` configure the agent it serves.
+Whatever the key, the server refuses requests a web page could send: a POST must be `application/json` (415 otherwise), a request with a browser `Origin` must name one passed with `--allow-origin` (403 otherwise), and on `127.0.0.1` the `Host` header must be a localhost name (421 otherwise), which stops DNS-rebinding pages. Keys are compared in constant time. `--rate-limit N` (or `SHIPIT_RATE_LIMIT`, `rate_limit=` in code) lets each client IP start at most N agent runs in any 60 seconds; one more gets 429 with a `Retry-After` header and starts no run. Only requests that would start a run count, so a refused one (401, 400, 404) does not use up the budget. It is off by default, and `/health` and `/v1/models` are never limited. `--provider`, `--model`, `--project-root`, `--role`, `--guardrails` and `--mcp` configure the agent it serves.
 
 !!! warning "One agent, one conversation"
     `shipit serve` serves a single `Agent`, and an agent carries earlier turns into its next run. Every caller therefore shares one conversation, and one caller's questions are sent to the model along with the next caller's. That suits a personal server. For several users, give each request its own agent, as below.
@@ -121,6 +121,7 @@ Listening on `0.0.0.0` exposes the server beyond the container, so set `SHIPIT_A
 | `SHIPIT_<PROVIDER>_MODEL` | The model for that provider, for example `SHIPIT_ANTHROPIC_MODEL=claude-sonnet-5-5`. |
 | The provider's own keys | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `AWS_REGION_NAME` with AWS credentials, and so on. |
 | `SHIPIT_API_KEY` | The Bearer key `shipit serve` requires. |
+| `SHIPIT_RATE_LIMIT` | Agent runs each client IP may start per minute on `shipit serve`. Unset is unlimited. |
 
 Limits and safety are set on the agent, not in the environment:
 

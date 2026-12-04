@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from http.server import BaseHTTPRequestHandler
 from typing import TYPE_CHECKING, Any
 
@@ -30,10 +31,12 @@ def make_handler(server: AgentServer) -> type[BaseHTTPRequestHandler]:
         def log_message(self, *_args: Any) -> None:  # quiet by default
             pass
 
-        def _json(self, code: int, body: dict[str, Any]) -> None:
+        def _json(self, code: int, body: dict[str, Any], *, retry_after: int | None = None) -> None:
             data = json.dumps(body).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json")
+            if retry_after is not None:
+                self.send_header("Retry-After", str(retry_after))
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
@@ -105,6 +108,8 @@ def make_handler(server: AgentServer) -> type[BaseHTTPRequestHandler]:
             if not prompt:
                 self._json(400, {"error": {"message": "`prompt` is required"}})
                 return
+            if self._over_limit():
+                return
 
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
@@ -146,6 +151,15 @@ def make_handler(server: AgentServer) -> type[BaseHTTPRequestHandler]:
                 except OSError:
                     pass
 
+        def _over_limit(self) -> bool:
+            if server.rate_limiter is None:
+                return False
+            wait = server.rate_limiter.wait_for(self.client_address[0])
+            if wait is not None:
+                self._json(429, {"error": {"message": "rate limit exceeded; retry later"}},
+                           retry_after=max(1, math.ceil(wait)))
+            return wait is not None
+
         def do_POST(self) -> None:
             if self._refused(post=True):
                 return
@@ -177,6 +191,10 @@ def make_handler(server: AgentServer) -> type[BaseHTTPRequestHandler]:
                 self._json(
                     400, {"error": {"message": "no user message found"}}
                 )
+                return
+            # Counted only now: a request refused above starts no run, so it
+            # must not use up the budget of a caller sharing this IP.
+            if self._over_limit():
                 return
 
             if payload.get("stream"):

@@ -24,7 +24,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
-from .serve_guard import is_loopback, key_matches, request_problem
+from .serve_guard import RateLimiter, is_loopback, key_matches, request_problem
 from .serve_handler import make_handler
 
 __all__ = ["AgentServer", "is_loopback"]
@@ -55,12 +55,15 @@ class AgentServer:
         model_name: str = "shipit",
         api_key: str | None = None,
         allowed_origins: list[str] | None = None,
+        rate_limit: int | None = None,
     ) -> None:
         self.agent = agent
         self.model_name = model_name
         self.api_key = api_key
         #: Browser origins that may call the server (a local web UI, say).
         self.allowed_origins = frozenset(origin.rstrip("/") for origin in allowed_origins or [])
+        #: Agent runs (POSTs) each client IP may start per minute; None is unlimited.
+        self.rate_limiter = RateLimiter(rate_limit) if rate_limit is not None else None
         self.bound_host = "127.0.0.1"
         self._httpd: ThreadingHTTPServer | None = None
 

@@ -11,7 +11,7 @@ import dataclasses
 import re
 
 from shipit_agent.core.models.results import AgentEvent, AgentResult
-from tests.test_docs_examples import DOCS, _nav_pages
+from test_docs_examples import DOCS, _nav_pages
 
 _FENCE = re.compile(r"^(`{3,})(?:python|py)\b.*?\n(.*?)^\1\s*$", re.M | re.S)
 _AGENT = re.compile(r"^\s*(\w+)\s*=\s*Agent(?:\.with_builtins)?\(", re.M)

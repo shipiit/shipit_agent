@@ -114,7 +114,8 @@ class TestBrowserSessionInAsyncioLoop:
 
         async def _run() -> int:
             try:
-                with PlaywrightBrowserSession.launch(headless=True) as b:
+                # The URL guard refuses data: URLs; this test is about the loop, not URL policy.
+                with PlaywrightBrowserSession.launch(headless=True, allow_private_hosts=True) as b:
                     shot = b.screenshot()
                     b.navigate("data:text/html,<h1>hi</h1>")
                     b.click(5, 5)

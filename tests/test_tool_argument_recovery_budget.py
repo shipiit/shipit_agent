@@ -298,6 +298,78 @@ def test_zero_disables_the_budget() -> None:
     assert llm.calls > 3
 
 
+class _EditTool:
+    """Writes the file it reports editing, so the verify gate counts the edit."""
+
+    name = "edit_file"
+    description = "Edit a file"
+    prompt_instructions = ""
+
+    def schema(self):
+        return {"type": "function", "function": {"name": self.name, "parameters": {
+            "type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}}
+
+    def run(self, context, **kwargs):
+        from pathlib import Path
+
+        Path(kwargs["path"]).write_text("print('hi')\n", encoding="utf-8")
+        return ToolOutput(text="edited", metadata={"path": kwargs["path"]})
+
+
+class _ShellTool(RecordingTool):
+    def __init__(self) -> None:
+        super().__init__("bash")
+
+    def schema(self):
+        return {"type": "function", "function": {"name": self.name, "parameters": {
+            "type": "object", "properties": {"command": {"type": "string"}}, "required": ["command"]}}}
+
+
+def test_exhaustion_still_lets_the_verify_gate_check_edited_code(tmp_path) -> None:
+    from shipit_agent.core.runtime import AgentRuntime
+
+    (tmp_path / "tests").mkdir()  # pytest becomes the project's verify command
+    shell = _ShellTool()
+    llm = ScriptedLLM(
+        [
+            [("edit_file", {"path": str(tmp_path / "app.py")})],
+            [("bash", {"command": _degenerate(0)})],
+            [("bash", {"command": _degenerate(1)})],
+        ],
+        answer="Edited app.py; tests not run.",
+    )
+    state, _ = AgentRuntime(
+        llm=llm,
+        prompt="You are a coding agent.",
+        tools=[_EditTool(), shell],
+        max_iterations=10,
+        tool_output_dir=str(tmp_path / ".shipit" / "tool-results"),
+        verify_before_stop=True,
+    ).run("fix the bug")
+
+    types = [event.type for event in state.events]
+    assert types.count(EXHAUSTED) == 1
+    assert shell.calls == []
+    # The broken shell arguments have nothing to do with the edit: the turn
+    # must still be sent back to verify it instead of ending silently.
+    assert "verify_required" in types
+
+
+def test_exhaustion_still_asks_the_stop_hooks() -> None:
+    from shipit_agent.safety.hooks import AgentHooks
+
+    asked: list[str] = []
+    hooks = AgentHooks()
+
+    @hooks.on_stop
+    def _stop(answer: str):
+        asked.append(answer)
+
+    _agent(ScriptedLLM(_endless()), [RecordingTool()], hooks=hooks).run("search")
+
+    assert asked == ["I could not run the search."]
+
+
 def test_sync_async_and_stream_reach_the_same_outcome() -> None:
     sync_llm, async_llm, stream_llm = (ScriptedLLM(_endless()) for _ in range(3))
     sync_tool, async_tool, stream_tool = RecordingTool(), RecordingTool(), RecordingTool()

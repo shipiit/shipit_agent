@@ -43,13 +43,13 @@ class AnswerStepMixin:
         tool_schemas = turn.tool_schemas
         user_prompt = turn.user_prompt
 
-        if shared_state.get(ARGUMENT_RECOVERY_EXHAUSTED):
-            # The text-only step after a tool's argument budget ran out is the
-            # answer: nudging toward tools again would restart that loop.
-            return True
+        # After a tool's argument budget ran out, nudging toward tools again
+        # would restart that loop; the verify gate and stop hooks still apply.
+        exhausted = bool(shared_state.get(ARGUMENT_RECOVERY_EXHAUSTED))
         force_any_retries = int(shared_state.get("force_any_retries", 0) or 0)
         if (
             force_any_tool
+            and not exhausted
             # Unsatisfiable with no tool advertised this step: retrying
             # would only loop the required-tool nudge.
             and step_schemas
@@ -98,7 +98,7 @@ class AnswerStepMixin:
             user_prompt, registry, state.tool_results
         )
         missing_requested = sorted(set(missing_requested) | set(missing_required))
-        if missing_requested and iteration < self.max_iterations:
+        if missing_requested and iteration < self.max_iterations and not exhausted:
             self.record_requested_tool_nudge(missing_requested)
             shared_state["forced_tool_names"] = set(missing_requested)
             state.messages.append(
@@ -129,7 +129,7 @@ class AnswerStepMixin:
             return False
         # Nudge-on-stall: the model narrated an action and called
         # nothing. One tightly-gated re-prompt recovers the turn.
-        if self.should_nudge(
+        if not exhausted and self.should_nudge(
             response,
             has_tools=bool(tool_schemas),
             last=iteration >= self.max_iterations,
@@ -157,7 +157,7 @@ class AnswerStepMixin:
                 iteration=iteration,
             )
             return False
-        if self.should_force_text_recovery(
+        if not exhausted and self.should_force_text_recovery(
             response,
             has_tools=bool(tool_schemas),
             last=iteration >= self.max_iterations,

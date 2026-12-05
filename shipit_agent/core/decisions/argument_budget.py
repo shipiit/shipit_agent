@@ -24,8 +24,11 @@ from shipit_agent.core.models import Message
 
 #: The tool-message error the argument gate records on a rejected call.
 REJECTED_ERROR = "missing_required_arguments"
-#: Set once a tool's budget is spent: the text-only step that follows is final.
+#: Set once a tool's budget is spent and consumed by the text-only step that
+#: follows, which must not be nudged back toward tools.
 EXHAUSTED_KEY = "_argument_recovery_exhausted"
+#: Every tool whose budget was spent this turn; none is nudged for again.
+EXHAUSTED_TOOLS_KEY = "_argument_exhausted_tools"
 
 _REJECTIONS_KEY = "_argument_rejections"
 
@@ -111,6 +114,7 @@ class ArgumentBudgetMixin:
         )
         shared_state["force_text_after_duplicate"] = True
         shared_state[EXHAUSTED_KEY] = True
+        shared_state.setdefault(EXHAUSTED_TOOLS_KEY, set()).update(exhausted)
 
 
 def _outcomes(

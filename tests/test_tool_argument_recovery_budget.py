@@ -370,6 +370,60 @@ def test_exhaustion_still_asks_the_stop_hooks() -> None:
     assert asked == ["I could not run the search."]
 
 
+def test_a_later_stall_is_still_nudged_after_one_tool_is_exhausted() -> None:
+    from shipit_agent.safety.hooks import AgentHooks
+
+    search, lookup = RecordingTool("search"), RecordingTool("lookup")
+    replies = iter(
+        [
+            LLMResponse(tool_calls=[ToolCall(id="c1", name="search", arguments={"query": _degenerate(0)})]),
+            LLMResponse(tool_calls=[ToolCall(id="c2", name="search", arguments={"query": _degenerate(1)})]),
+            LLMResponse(content="I could not run the search."),  # the text-only step
+            LLMResponse(content="I found `lookup` and now I will call"),  # a stall
+            LLMResponse(tool_calls=[ToolCall(id="c5", name="lookup", arguments={"query": "Akira"})]),
+            LLMResponse(content="Found it with lookup."),
+        ]
+    )
+
+    class Sequenced:
+        model = "test-model"
+
+        def complete(self, **_: Any) -> LLMResponse:
+            return next(replies, LLMResponse(content="Done."))
+
+    hooks = AgentHooks()
+    objections = iter(["Try the lookup tool before finishing."])
+    hooks.on_stop(lambda answer: next(objections, None))
+
+    result = _agent(Sequenced(), [search, lookup], hooks=hooks).run("go")
+
+    assert _types(result).count(EXHAUSTED) == 1
+    # Exhausting search must not switch off nudge-on-stall for the rest of
+    # the turn: the stall on the healthy tool is re-prompted and recovers.
+    assert lookup.calls == [{"query": "Akira"}]
+    assert result.output == "Found it with lookup."
+
+
+def test_exhausting_one_tool_does_not_cancel_another_required_tool() -> None:
+    search, other = RecordingTool("search"), RecordingTool("other_tool")
+    llm = ScriptedLLM(
+        [
+            [("search", {"query": _degenerate(0)})],
+            [("search", {"query": _degenerate(1)})],
+            [("other_tool", {"query": "Akira"})],
+        ],
+        answer="Done.",
+    )
+
+    result = _agent(llm, [search, other], required_tools=["other_tool"]).run("go")
+
+    assert search.calls == []
+    assert _types(result).count(EXHAUSTED) == 1
+    # other_tool was never tried, so its required-tool nudge still applies.
+    assert other.calls == [{"query": "Akira"}]
+    assert not result.metadata.get("gave_up")
+
+
 def test_sync_async_and_stream_reach_the_same_outcome() -> None:
     sync_llm, async_llm, stream_llm = (ScriptedLLM(_endless()) for _ in range(3))
     sync_tool, async_tool, stream_tool = RecordingTool(), RecordingTool(), RecordingTool()

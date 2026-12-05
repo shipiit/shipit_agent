@@ -8,6 +8,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from shipit_agent.core.decisions.argument_budget import (
+    EXHAUSTED_KEY as ARGUMENT_RECOVERY_EXHAUSTED,
+)
 from shipit_agent.core.loop.turn import Turn
 from shipit_agent.core.models import Message
 from shipit_agent.llms.base import (
@@ -40,6 +43,10 @@ class AnswerStepMixin:
         tool_schemas = turn.tool_schemas
         user_prompt = turn.user_prompt
 
+        if shared_state.get(ARGUMENT_RECOVERY_EXHAUSTED):
+            # The text-only step after a tool's argument budget ran out is the
+            # answer: nudging toward tools again would restart that loop.
+            return True
         force_any_retries = int(shared_state.get("force_any_retries", 0) or 0)
         if (
             force_any_tool

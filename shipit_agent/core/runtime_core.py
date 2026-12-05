@@ -16,6 +16,7 @@ from __future__ import annotations
 import threading
 from typing import Any
 
+from shipit_agent.core.decisions.argument_budget import ArgumentBudgetMixin
 from shipit_agent.core.decisions.artifact_paths import (
     _ARTIFACT_KINDS,
     _PATH_KEYS,
@@ -71,6 +72,7 @@ class RuntimeCore(
     RequestedToolsMixin,
     ToolCallsMixin,
     RepeatGuardMixin,
+    ArgumentBudgetMixin,
     StepMessagesMixin,
     ToolDeferralMixin,
     GuardrailChecksMixin,

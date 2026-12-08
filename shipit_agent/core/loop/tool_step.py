@@ -220,6 +220,13 @@ class ToolStepMixin:
                 shared_state["forced_tool_names"] = remaining_forced
             else:
                 shared_state.pop("forced_tool_names", None)
+        self.settle_argument_rejections(
+            state,
+            shared_state,
+            tool_call_records,
+            forced_names=forced_names,
+            iteration=iteration,
+        )
         if (
             self.replan_interval > 0
             and iteration % self.replan_interval == 0

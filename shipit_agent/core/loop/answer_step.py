@@ -8,6 +8,12 @@ from __future__ import annotations
 
 from typing import Any
 
+from shipit_agent.core.decisions.argument_budget import (
+    EXHAUSTED_KEY as ARGUMENT_RECOVERY_EXHAUSTED,
+)
+from shipit_agent.core.decisions.argument_budget import (
+    EXHAUSTED_TOOLS_KEY as ARGUMENT_EXHAUSTED_TOOLS,
+)
 from shipit_agent.core.loop.turn import Turn
 from shipit_agent.core.models import Message
 from shipit_agent.llms.base import (
@@ -40,6 +46,11 @@ class AnswerStepMixin:
         tool_schemas = turn.tool_schemas
         user_prompt = turn.user_prompt
 
+        # The text-only step right after a tool's argument budget ran out is
+        # not nudged back toward tools, and the spent tools never are; the
+        # verify gate and stop hooks still apply.
+        just_exhausted = bool(shared_state.pop(ARGUMENT_RECOVERY_EXHAUSTED, False))
+        exhausted_tools = set(shared_state.get(ARGUMENT_EXHAUSTED_TOOLS) or ())
         force_any_retries = int(shared_state.get("force_any_retries", 0) or 0)
         if (
             force_any_tool
@@ -90,7 +101,9 @@ class AnswerStepMixin:
         missing_requested = self.missing_requested_tools(
             user_prompt, registry, state.tool_results
         )
-        missing_requested = sorted(set(missing_requested) | set(missing_required))
+        missing_requested = sorted(
+            (set(missing_requested) | set(missing_required)) - exhausted_tools
+        )
         if missing_requested and iteration < self.max_iterations:
             self.record_requested_tool_nudge(missing_requested)
             shared_state["forced_tool_names"] = set(missing_requested)
@@ -122,7 +135,7 @@ class AnswerStepMixin:
             return False
         # Nudge-on-stall: the model narrated an action and called
         # nothing. One tightly-gated re-prompt recovers the turn.
-        if self.should_nudge(
+        if not just_exhausted and self.should_nudge(
             response,
             has_tools=bool(tool_schemas),
             last=iteration >= self.max_iterations,
@@ -150,7 +163,7 @@ class AnswerStepMixin:
                 iteration=iteration,
             )
             return False
-        if self.should_force_text_recovery(
+        if not just_exhausted and self.should_force_text_recovery(
             response,
             has_tools=bool(tool_schemas),
             last=iteration >= self.max_iterations,

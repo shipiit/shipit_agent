@@ -75,6 +75,7 @@ _CANONICAL = frozenset(
         "tool_failed",
         "tool_denied",
         "tool_arguments_rejected",
+        "tool_argument_recovery_exhausted",
         "action_queued",
         "sub_agent_event",
         "subagent_event",

@@ -65,7 +65,6 @@ class ComputerUseTool:
             if output_dir
             else Path.home() / ".shipit_agent" / "computer_use"
         )
-        self.output_dir.mkdir(parents=True, exist_ok=True)
         self.auto_screenshot_after_action = auto_screenshot_after_action
         self.prompt = COMPUTER_USE_PROMPT
 
@@ -232,6 +231,9 @@ class ComputerUseTool:
 
     def _screenshot(self, backend: Any, kwargs: dict[str, Any]) -> ToolOutput:
         name = kwargs.get("filename") or f"shot-{int(time.time())}.png"
+        # Created on first capture, not in __init__, so building the tool
+        # (e.g. just to read its schema) never needs a writable HOME.
+        self.output_dir.mkdir(parents=True, exist_ok=True)
         target = self.output_dir / str(name)
         path = backend.screenshot(target)
 

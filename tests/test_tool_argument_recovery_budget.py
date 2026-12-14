@@ -200,6 +200,26 @@ def test_a_valid_call_resets_the_consecutive_count() -> None:
     assert EXHAUSTED not in _types(result)
 
 
+def test_a_step_that_skips_the_tool_breaks_the_run_of_rejections() -> None:
+    search, lookup = RecordingTool("search"), RecordingTool("lookup")
+    llm = ScriptedLLM(
+        [
+            [("search", {"query": _degenerate(0)})],
+            [("lookup", {"query": "Akira"})],
+            [("search", {"query": _degenerate(1)})],
+            [("search", {"query": "Akira ransomware"})],
+        ],
+        answer="Found it.",
+    )
+
+    result = _agent(llm, [search, lookup]).run("search for Akira")
+
+    # The two search rejections were not in a row, so search stays available.
+    assert EXHAUSTED not in _types(result)
+    assert search.calls == [{"query": "Akira ransomware"}]
+    assert result.output == "Found it."
+
+
 def test_different_tools_have_independent_budgets() -> None:
     search, lookup = RecordingTool("search"), RecordingTool("lookup")
     llm = ScriptedLLM(

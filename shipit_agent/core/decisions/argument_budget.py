@@ -48,13 +48,16 @@ class ArgumentBudgetMixin:
         """Count this step's rejected tools; withhold any that spent the budget.
 
         A tool counts once per step when every call to it was rejected; any
-        accepted call to it resets its count.
+        accepted call to it, or a step that does not call it, resets its count.
         """
         budget = getattr(self, "max_consecutive_tool_argument_rejections", 0)
         if budget <= 0:
             return
         outcomes = _outcomes(state.messages, call_records)
         counts: dict[str, int] = shared_state.setdefault(_REJECTIONS_KEY, {})
+        for name in list(counts):
+            if name not in outcomes:
+                counts.pop(name)
         exhausted: list[str] = []
         for name, rejected in sorted(outcomes.items()):
             if not all(rejected):

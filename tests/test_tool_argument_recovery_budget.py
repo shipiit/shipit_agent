@@ -220,6 +220,32 @@ def test_a_step_that_skips_the_tool_breaks_the_run_of_rejections() -> None:
     assert result.output == "Found it."
 
 
+def test_a_text_only_step_breaks_the_run_of_rejections() -> None:
+    tool = RecordingTool()
+    replies = iter(
+        [
+            LLMResponse(tool_calls=[ToolCall(id="c1", name="search", arguments={"query": _degenerate(0)})]),
+            LLMResponse(content="I found `search` and now I will call"),  # a stall
+            LLMResponse(tool_calls=[ToolCall(id="c3", name="search", arguments={"query": _degenerate(1)})]),
+            LLMResponse(tool_calls=[ToolCall(id="c4", name="search", arguments={"query": "Akira"})]),
+            LLMResponse(content="Found it."),
+        ]
+    )
+
+    class Sequenced:
+        model = "test-model"
+
+        def complete(self, **_: Any) -> LLMResponse:
+            return next(replies, LLMResponse(content="Done."))
+
+    result = _agent(Sequenced(), [tool]).run("search for Akira")
+
+    # The nudged text step called no tool, so the rejections were not in a row.
+    assert EXHAUSTED not in _types(result)
+    assert tool.calls == [{"query": "Akira"}]
+    assert result.output == "Found it."
+
+
 def test_different_tools_have_independent_budgets() -> None:
     search, lookup = RecordingTool("search"), RecordingTool("lookup")
     llm = ScriptedLLM(

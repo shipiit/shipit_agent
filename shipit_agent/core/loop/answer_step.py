@@ -45,6 +45,7 @@ class AnswerStepMixin:
         shared_state = turn.shared_state
         tool_schemas = turn.tool_schemas
         user_prompt = turn.user_prompt
+        self.clear_argument_rejections(shared_state)
 
         # The text-only step right after a tool's argument budget ran out is
         # not nudged back toward tools, and the spent tools never are; the

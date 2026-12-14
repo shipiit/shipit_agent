@@ -119,6 +119,10 @@ class ArgumentBudgetMixin:
         shared_state[EXHAUSTED_KEY] = True
         shared_state.setdefault(EXHAUSTED_TOOLS_KEY, set()).update(exhausted)
 
+    def clear_argument_rejections(self, shared_state: dict[str, Any]) -> None:
+        """Reset every count: a step that called no tool breaks each run."""
+        shared_state.pop(_REJECTIONS_KEY, None)
+
 
 def _outcomes(
     messages: Sequence[Message], call_records: Sequence[dict[str, Any]]

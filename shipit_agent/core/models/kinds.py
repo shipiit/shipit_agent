@@ -25,6 +25,7 @@ EventType = Literal[
     "tool_denied",
     "tool_deferred",
     "tool_arguments_rejected",
+    "tool_argument_recovery_exhausted",
     "tool_group_completed",
     "skill_catalog_ready",
     "skill_loaded",

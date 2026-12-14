@@ -77,6 +77,7 @@ class AsyncAgentRuntime(AgentLoop, RuntimeCore):
         max_required_tool_text_chars: int = 2_048,
         max_completion_text_chars: int = 0,
         max_tool_argument_chars: int = 65_536,
+        max_consecutive_tool_argument_rejections: int = 2,
         stream_tool_input_json: bool = False,
         metadata: dict[str, Any] | None = None,
         history_messages: list[Message] | None = None,
@@ -135,6 +136,9 @@ class AsyncAgentRuntime(AgentLoop, RuntimeCore):
         )
         self.max_completion_text_chars = max(0, int(max_completion_text_chars or 0))
         self.max_tool_argument_chars = max(0, int(max_tool_argument_chars or 0))
+        self.max_consecutive_tool_argument_rejections = max(
+            0, int(max_consecutive_tool_argument_rejections or 0)
+        )
         self.stream_tool_input_json = bool(stream_tool_input_json)
         self.metadata = dict(metadata or {})
         self.history_messages = list(history_messages or [])

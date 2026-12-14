@@ -77,6 +77,11 @@ class AgentSettings:
     #: arguments. This bounds runaway generations before they reach a tool;
     #: increase it for tools that intentionally accept very large documents.
     max_tool_argument_chars: int = 65_536
+    #: Rejected-argument steps in a row one tool may spend before it is
+    #: withheld and the model gets a single text-only step to answer. Bounds
+    #: a model that keeps sending new malformed variants of one call well
+    #: below the run's step limit. Zero turns the breaker off.
+    max_consecutive_tool_argument_rejections: int = 2
     stream_tool_input_json: bool = False  # emit tool_input_json_delta per raw argument fragment
     name: str = "shipit"
     description: str = ""

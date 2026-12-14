@@ -7,7 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Nothing yet.
+### Fixed
+
+- **A model that keeps sending malformed arguments for one tool no longer runs
+  the turn to its step limit.** The argument gate already kept an oversized or
+  degenerate call from running, but every rejection was followed by another
+  full-price completion, so a model producing a new malformed variant each
+  time was re-prompted until `max_iterations`. Each tool now has a budget of
+  rejected steps in a row, `max_consecutive_tool_argument_rejections`
+  (default `2`, `0` turns it off), counted by tool name rather than call id.
+  Once it is spent the tool is withheld, a `tool_argument_recovery_exhausted`
+  event is emitted, and the model gets one text-only step that ends the turn.
+  If that tool was required, the run reports `gave_up` and names it in
+  `give_up_needs`. The run summary counts `tool_argument_rejections` and
+  `tool_argument_recovery_exhausted` separately from `tool_calls`.
 
 ---
 

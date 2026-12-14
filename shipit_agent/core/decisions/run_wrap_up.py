@@ -99,6 +99,13 @@ class RunWrapUpMixin:
             "tool_discovery": self.discovery_checkpoint(),
             "incomplete_reason": self.metadata.get("incomplete_reason"),
             "failed_tool_results": sum(bool(r.is_error) for r in tool_results),
+            # Calls refused before running; never counted in tool_calls.
+            "tool_argument_rejections": sum(
+                e.type == "tool_arguments_rejected" for e in events
+            ),
+            "tool_argument_recovery_exhausted": sum(
+                e.type == "tool_argument_recovery_exhausted" for e in events
+            ),
             "recovery_events": sum(
                 e.type in {"llm_retry", "tool_call_healed", "model_output_recovered"}
                 for e in events

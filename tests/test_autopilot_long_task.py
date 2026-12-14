@@ -22,7 +22,6 @@ from __future__ import annotations
 import json
 import os
 import signal
-import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -223,14 +222,18 @@ class TestSignalHaltMidRun:
         reason="POSIX signals not available on Windows",
     )
     def test_sigterm_halts_and_preserves_checkpoint(self, tmp_path: Path) -> None:
-        # Inner agent that sleeps briefly each iteration so we can
-        # reliably deliver SIGTERM between iters.
+        # Inner agent that sends SIGTERM from its second iteration. Sending
+        # it from inside the run means it only ever reaches Autopilot's
+        # handler: a timer thread could fire after a failed run has
+        # restored the default handler and kill the whole test process.
         class _SleepyAgent:
             def __init__(self) -> None:
                 self.calls = 0
 
             def run(self) -> _Result:
                 self.calls += 1
+                if self.calls == 2:
+                    os.kill(os.getpid(), signal.SIGTERM)
                 time.sleep(0.05)
                 return _Result(
                     output=f"s{self.calls}",
@@ -238,6 +241,7 @@ class TestSignalHaltMidRun:
                     metadata={"cost_usd": 0.0001, "usage": {"total_tokens": 10}},
                 )
 
+        agent = _SleepyAgent()
         auto = Autopilot(
             llm=None,
             goal=Goal(objective="sig", success_criteria=["c"]),
@@ -249,17 +253,12 @@ class TestSignalHaltMidRun:
                 max_dollars=None,
                 max_tool_calls=None,
             ),
-            agent_factory=lambda **_: _SleepyAgent(),
+            agent_factory=lambda **_: agent,
             install_signal_handlers=True,
         )
 
-        # Fire SIGTERM after a short delay — the main loop should see
-        # ``_stop_requested`` set and halt at the next boundary.
-        def _send_sigterm() -> None:
-            time.sleep(0.15)
-            os.kill(os.getpid(), signal.SIGTERM)
-
-        threading.Thread(target=_send_sigterm, daemon=True).start()
+        # The main loop should see ``_stop_requested`` set and halt at the
+        # next boundary.
         result = auto.run(run_id="sigterm-mid")
 
         assert "SIGTERM" in result.halt_reason

@@ -132,6 +132,30 @@ class TestAutopilotRun:
         assert r.criteria_met == [True, True, True]
         assert r.iterations >= 3
 
+    def test_runs_with_read_only_home(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # With checkpoint_dir set, a run only reads the ask_user channel,
+        # so it must not try to create anything under $HOME.
+        home = tmp_path / "home"
+        home.mkdir()
+        home.chmod(0o555)
+        monkeypatch.setenv("HOME", str(home))
+        monkeypatch.delenv("SHIPIT_ASKUSER_DIR", raising=False)
+        try:
+            a = Autopilot(
+                llm=None,
+                goal=Goal(objective="Do thing", success_criteria=["c1", "c2"]),
+                checkpoint_dir=tmp_path / "ckpt",
+                budget=BudgetPolicy(max_iterations=10, max_seconds=30),
+                agent_factory=StubFactory(criteria=2),
+            )
+            r = a.run(run_id="ro-home")
+        finally:
+            home.chmod(0o755)
+        assert r.status == "completed", r.halt_reason
+        assert not (home / ".shipit_agent").exists()
+
     def test_halts_on_iteration_budget(self, tmp_path: Path) -> None:
         goal = Goal(objective="x", success_criteria=["c1", "c2", "c3"])
         factory = StubFactory(criteria=3)

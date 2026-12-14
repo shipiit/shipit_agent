@@ -105,6 +105,44 @@ class TestComputerUseTool:
         path = Path(out.metadata["path"])
         assert path.exists() and path.read_bytes() == b"fake-png"
 
+    def test_construction_does_not_touch_a_read_only_home(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        home = tmp_path / "home"
+        home.mkdir()
+        home.chmod(0o500)
+        monkeypatch.setenv("HOME", str(home))
+        try:
+            tool = ComputerUseTool()
+            assert "screenshot" in json.dumps(tool.schema())
+            assert not (home / ".shipit_agent").exists()
+        finally:
+            home.chmod(0o700)
+
+    def test_screenshot_creates_the_output_dir_on_first_use(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        written: list[Path] = []
+
+        class _NoMkdirBackend:
+            platform = "test"
+
+            def screenshot(self, path: Path) -> Path:
+                path.write_bytes(b"fake-png")
+                written.append(path)
+                return path
+
+        monkeypatch.setattr(
+            "shipit_agent.tools.computer_use.computer_use_tool.resolve_backend",
+            _NoMkdirBackend,
+        )
+        out_dir = tmp_path / "not" / "yet"
+        tool = ComputerUseTool(output_dir=out_dir)
+        out = tool.run(self._ctx(), action="screenshot", vision=False)
+        assert out.metadata["ok"] is True
+        assert written and written[0].parent == out_dir
+        assert written[0].read_bytes() == b"fake-png"
+
     def test_click_delegates_to_backend(
         self, fake_backend: _FakeBackend, tmp_path: Path
     ) -> None:

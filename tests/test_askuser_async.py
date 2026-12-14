@@ -38,6 +38,13 @@ class TestChannelPrimitives:
         ch = load("run-1")
         assert ch.entries == []
 
+    def test_reads_do_not_create_the_channel_dir(self, tmp_path: Path) -> None:
+        assert pending_questions("run-1") == []
+        assert all_entries("run-1") == []
+        assert not (tmp_path / "askuser").exists()
+        ask_question("run-1", "Which DB?")
+        assert pending_questions("run-1")[0].question == "Which DB?"
+
     def test_ask_then_load_roundtrip(self) -> None:
         ask_question(
             "run-1", "Which backend?", context="Need answer today", choices=["A", "B"]

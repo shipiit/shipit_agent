@@ -31,13 +31,12 @@ from typing import Any
 
 
 def channel_dir() -> Path:
-    """Directory where ask/answer files live. Created on first access."""
-    root = Path(
+    """Directory where ask/answer files live. Created on first write, so
+    reads (which Autopilot does every iteration) never touch the disk."""
+    return Path(
         os.environ.get("SHIPIT_ASKUSER_DIR")
         or (Path.home() / ".shipit_agent" / "askuser")
     )
-    root.mkdir(parents=True, exist_ok=True)
-    return root
 
 
 def channel_file(run_id: str) -> Path:
@@ -100,6 +99,7 @@ def load(run_id: str) -> AskChannel:
 def save(channel: AskChannel) -> None:
     """Write *channel* to disk atomically."""
     path = channel_file(channel.run_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(channel.to_dict(), indent=2))
     tmp.replace(path)  # atomic rename — never corrupt on crash
